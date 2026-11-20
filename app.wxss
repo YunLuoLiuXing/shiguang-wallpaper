@@ -1,0 +1,61 @@
+/* 拾光壁纸 · 全局样式（1:1 复刻 H5 的配色与变量） */
+page {
+  --bg: #f5f7f6;
+  --surface: #ffffff;
+  --text: #17211d;
+  --text-2: #5d6a65;
+  --text-3: #9aa6a1;
+  --line: #e9eeec;
+  --primary: #16a377;
+  --primary-dark: #0d8761;
+  --primary-soft: #e7f6f0;
+  --danger: #e2564d;
+  --tab-color: #050505;
+  --tab-active: var(--primary);
+  --shadow: 0 8px 28px rgba(24, 54, 43, .08);
+  --shadow-lg: 0 18px 50px rgba(16, 40, 32, .18);
+  --radius: 18px;
+  --glass-h: 66px;
+  --glass-gap: 14px;
+  --glass-pad: 7px;
+  --seg-bg: #e9efec;
+  --seg-ind: #ffffff;
+  --sheet-close-bg: #f0f4f2;
+  background: #e8eeeb;
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+page, view, text, image, scroll-view, swiper, button, input, textarea { box-sizing: border-box; }
+.hiddens { display: none !important; }
+
+/* 通用：section 标题 */
+.section-head { display: flex; align-items: center; justify-content: space-between; margin: 24rpx 0 12rpx; }
+.section-title { display: flex; align-items: center; gap: 8rpx; }
+.title-bar { width: 6rpx; height: 30rpx; border-radius: 6rpx; background: var(--primary); }
+.section-title h2, .section-title .t { margin: 0; font-size: 32rpx; font-weight: 700; letter-spacing: .4rpx; }
+.section-sub { font-size: 23rpx; color: var(--text-3); }
+.source-badge {
+  font-size: 21rpx; color: var(--primary-dark); background: var(--primary-soft);
+  padding: 10rpx 20rpx; border-radius: 40rpx; font-weight: 600; display: inline-flex; align-items: center; gap: 10rpx;
+}
+.source-badge::before { content: ''; width: 10rpx; height: 10rpx; border-radius: 50%; background: var(--primary); }
+.text-btn { display: inline-flex; align-items: center; gap: 8rpx; font-size: 23rpx; color: var(--primary-dark); font-weight: 600; }
+.footer-note { text-align: center; font-size: 21rpx; color: var(--text-3); line-height: 1.7; margin: 60rpx 0 16rpx; }
+
+/* 主按钮 */
+.primary-btn {
+  background: var(--primary); color: #fff; padding: 20rpx 48rpx; border-radius: 44rpx;
+  font-size: 26rpx; font-weight: 600; box-shadow: 0 12rpx 32rpx rgba(22,163,119,.25); border: 0;
+}
+.primary-btn:active { transform: scale(.96); }
+
+/* 空状态 */
+.empty-state { text-align: center; padding: 80rpx 40rpx 52rpx; color: var(--text-3); }
+.empty-state .empty-ico { width: 92rpx; height: 92rpx; margin: 0 auto; }
+.empty-state h3, .empty-state .et { font-size: 30rpx; color: var(--text-2); margin: 28rpx 0 12rpx; font-weight: 650; }
+.empty-state p, .empty-state .ep { font-size: 24rpx; margin: 0 0 36rpx; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(16rpx); } to { opacity: 1; transform: none; } }

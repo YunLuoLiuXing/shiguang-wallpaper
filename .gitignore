@@ -1,0 +1,12 @@
+node_modules/
+.workbuddy/
+*.bak
+*.bak-*
+wallpaper-mp-backup-*/
+.DS_Store
+Thumbs.db
+*.log
+app-icon-source.png
+
+# 内嵌 base64 壁纸数据（版权原因不公开，需自行生成，见 README）
+utils/local-images.js

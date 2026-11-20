@@ -1,0 +1,8 @@
+{
+  "name": "shiguang-wallpaper-miniprogram",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@tencent-ai/workbuddy-cloud-sdk": "dev"
+  }
+}

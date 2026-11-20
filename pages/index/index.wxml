@@ -1,0 +1,367 @@
+<view class="app-shell" style="--status-top:{{sys.statusBarHeight}}px;--safe-bottom:{{sys.safeBottom}}px;--drag-x:{{dragX}}px;--active-index:{{activeIndex}}">
+
+  <!-- ============ 开屏页：启动即展示，数据就绪后淡出（轻触可跳过） ============ -->
+  <view class="splash {{splashLeaving?'is-leaving':''}}" wx:if="{{!splashDone}}" bindtap="onSplashTap">
+    <view class="splash-glow splash-glow-a"></view>
+    <view class="splash-glow splash-glow-b"></view>
+
+    <view class="splash-main">
+      <view class="splash-mark">
+        <image class="splash-mark-logo" src="{{appLogo}}" mode="aspectFill" />
+      </view>
+      <view class="splash-title">拾光壁纸</view>
+      <view class="splash-line"></view>
+      <view class="splash-slogan">把每一束光 留在屏幕上</view>
+    </view>
+
+    <view class="splash-foot">
+      <view class="splash-progress"><view class="splash-progress-bar"></view></view>
+      <view class="splash-tip">精选高清壁纸 · 每日更新</view>
+    </view>
+
+    <view class="splash-skip">轻触跳过</view>
+  </view>
+
+  <!-- ============ 推荐 ============ -->
+  <view class="page {{page==='recommend'?'is-active':''}}">
+    <scroll-view id="rec-scroll" class="page-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-into-view="{{scrollIntoView}}" scroll-with-animation="{{true}}" bindscroll="onRecommendScroll" bindscrolltolower="onRecommendLower" lower-threshold="300">
+      <view id="rec-top" style="height:0"></view>
+      <view class="page-header">
+        <view class="brand">
+          <view class="brand-mark"><image src="{{appLogo}}" class="brand-mark-logo" mode="aspectFill" /></view>
+          <view class="brand-text">
+            <view class="brand-title">拾光壁纸</view>
+            <view class="greeting" id="greeting">
+              <view class="greet-line greet-date">{{greetDate}}</view>
+              <view class="greet-line greet-lunar">{{greetLunar}}</view>
+            </view>
+          </view>
+        </view>
+        <view class="almanac" wx:if="{{almanac.length}}">
+          <text wx:for="{{almanac}}" wx:key="label" class="alm-{{item.cls}}">{{item.label}}</text>
+        </view>
+      </view>
+
+      <view class="section-head">
+        <view class="section-title"><view class="title-bar"></view><text class="t">今日推荐</text></view>
+        <view class="source-badge">{{sourceBadge}}</view>
+      </view>
+
+      <!-- 今日大图（沉浸式铺满首屏） -->
+      <view wx:if="{{hero}}" class="hero-card" data-id="{{hero.id}}" data-scope="hero" bindtap="onCardTap" hover-class="hero-hover">
+        <view wx:if="{{!hero._imgLoaded}}" class="card-skeleton"><view class="shimmer"></view></view>
+        <image class="hero-img {{hero._imgLoaded?'is-loaded':''}}" src="{{hero.thumb}}" mode="aspectFill"
+               data-id="{{hero.id}}" data-scope="hero" bindload="onCardImgLoad" binderror="onCardImgLoad" />
+        <view class="hero-overlay">
+          <view class="hero-tag"><image src="{{icons.sparkle.green}}" class="ico-13" /><text>高清壁纸精选</text></view>
+          <view class="hero-date">{{hero.dateText}} · 高清图库</view>
+          <view class="hero-title">{{hero.title}}</view>
+          <view class="hero-copyright">{{hero.copyright || hero.subtitle}}</view>
+        </view>
+        <view class="hero-quick">
+          <view class="quick-btn g-icon-btn g-icon-dark {{hero._fav?'is-fav':''}}" data-id="{{hero.id}}" catchtap="onHeroFav" hover-class="g-pressed">
+            <image src="{{hero._favIcon}}" class="ico-18" />
+          </view>
+          <view class="quick-btn g-icon-btn g-icon-dark" data-id="{{hero.id}}" catchtap="onHeroDownload" hover-class="g-pressed">
+            <image src="{{icons.download.white}}" class="ico-18" />
+          </view>
+        </view>
+      </view>
+      <view wx:else class="hero-card hero-skeleton">
+        <view class="shimmer"></view>
+        <view class="hero-overlay"><view class="sk-line"></view><view class="sk-line short"></view></view>
+      </view>
+
+      <view class="section-head">
+        <view class="section-title"><view class="title-bar"></view><text class="t">往日推荐</text></view>
+        <view class="section-sub">{{historyCount}}</view>
+      </view>
+      <view class="wall-grid">
+        <view wx:for="{{recent}}" wx:key="id" class="wall-card" style="animation-delay:{{index*28}}ms"
+              data-id="{{item.id}}" data-scope="recent" bindtap="onCardTap" hover-class="card-hover">
+          <view wx:if="{{!item._imgLoaded}}" class="card-skeleton"><view class="shimmer"></view></view>
+          <image class="wall-img {{item._imgLoaded?'is-loaded':''}}" src="{{item.thumb}}" mode="aspectFill" lazy-load
+                 data-id="{{item.id}}" data-scope="recent" bindload="onCardImgLoad" binderror="onCardImgLoad" />
+          <view class="wall-shade"></view>
+          <view class="card-source" wx:if="{{item._source}}">HD</view>
+          <view class="card-fav g-icon-btn g-icon-dark {{item._fav?'is-fav':''}}" data-id="{{item.id}}" catchtap="onCardFav" hover-class="g-pressed">
+            <image src="{{item._favIcon}}" class="ico-16" />
+          </view>
+          <view class="wall-label"><text class="wl-title">{{item.title}}</text><text class="wl-sub">{{item.subtitle || item._label}}</text></view>
+        </view>
+      </view>
+      <!-- 往日推荐加载状态：触底自动加载下一批，直到全部显示 -->
+      <view class="recent-load-status" wx:if="{{recentTotal > 0}}">
+        <view wx:if="{{recentHasMore}}" class="rls-loading">
+          <image src="{{icons.sparkle.green}}" class="rls-spin" /><text>上滑加载更多 · {{recent.length}}/{{recentTotal}}</text>
+        </view>
+        <view wx:else class="rls-done"><text>已显示全部 {{recentTotal}} 张往日推荐</text></view>
+      </view>
+
+      <view class="footer-note">壁纸素材来自必应官方图源 · 4K 超清，仅供个人欣赏</view>
+    </scroll-view>
+  </view>
+
+  <!-- ============ 分类 ============ -->
+  <view class="page {{page==='category'?'is-active':''}}">
+    <scroll-view class="page-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <view class="page-header simple">
+        <view>
+          <view class="big-title">分类</view>
+          <view class="sub-title">按地区与主题，浏览高清精选</view>
+        </view>
+      </view>
+
+      <view class="search-box">
+        <image src="{{icons.search.faint}}" class="ico-18" />
+        <input placeholder="搜索主题" value="{{categoryQuery}}" bindinput="onSearch" confirm-type="search" />
+        <view class="search-clear g-icon-btn g-icon-xs" wx:if="{{categoryQuery}}" bindtap="onClearSearch" hover-class="g-pressed">
+          <image src="{{icons.close.faint}}" class="ico-15" />
+        </view>
+      </view>
+
+      <view class="section-head">
+        <view class="section-title"><view class="title-bar"></view><text class="t">主题板块</text></view>
+        <text class="section-sub">{{categoryCount}} 个高清主题</text>
+        <view class="sync-hint g-chip {{syncing?'is-syncing':''}}" bindtap="onSyncThemes" hover-class="g-pressed">{{syncLabel}}</view>
+      </view>
+
+      <view class="category-grid" wx:if="{{categoryFiltered.length}}">
+        <view wx:for="{{categoryFiltered}}" wx:key="id" class="category-card" style="animation-delay:{{index*25}}ms"
+              data-id="{{item.id}}" bindtap="onOpenCategory" hover-class="cat-hover">
+          <image wx:if="{{item.coverUrl}}" class="cat-img" src="{{item.coverUrl}}" mode="aspectFill" lazy-load />
+          <view wx:else class="cat-img cat-placeholder" style="background:linear-gradient(135deg,{{item.color || '#16a377'}},#0d8761)"></view>
+          <view class="cat-shade"></view>
+          <view class="cat-count">{{item.countText}}</view>
+          <view class="cat-body"><text class="cat-name">{{item.name}}</text><text class="cat-desc">{{item.desc}}</text></view>
+        </view>
+      </view>
+      <view wx:else class="empty-state">
+        <image src="{{icons.search.faint}}" class="empty-ico" />
+        <view class="et">没有找到相关主题</view>
+        <view class="ep">换个关键词试试，或清空搜索</view>
+      </view>
+      <view class="footer-note">主题与图片来自必应 Spotlight · 共 {{categoryTotal}} 张</view>
+    </scroll-view>
+  </view>
+
+  <!-- ============ 我的 ============ -->
+  <view class="page {{page==='mine'?'is-active':''}}">
+    <scroll-view class="page-scroll mine-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <view class="page-header simple">
+        <view>
+          <view class="big-title">我的</view>
+          <view class="sub-title">收藏与下载，都在这里</view>
+        </view>
+      </view>
+
+      <!-- 账号区：微信头像昵称授权填写 + 自动登录 + 手动同步 -->
+      <view class="account-card">
+        <view class="account-avatar-wrap">
+          <image wx:if="{{account.avatar}}" src="{{account.avatar}}" class="account-avatar-img" mode="aspectFill" />
+          <view wx:else class="account-avatar {{account.loggedIn?'is-on':''}}">
+            <image src="{{icons.user.white}}" class="account-avatar-ico" />
+          </view>
+          <view class="account-avatar-badge"><image src="{{icons.gear.ink}}" class="account-avatar-badge-ico" /></view>
+          <button class="account-avatar-cover" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" hover-class="none" aria-label="选择微信头像"></button>
+        </view>
+        <view class="account-info" bindtap="onNicknameTap">
+          <view class="account-name-view" style="{{account.nicknameStyle}}">{{account.nickname || '点击获取微信昵称'}}</view>
+          <input wx:if="{{!account.preview}}" class="account-name-cover" type="nickname" value="{{account.nickname}}"
+                 bindinput="onNicknameInput" bindblur="onNicknameBlur" bindconfirm="onNicknameBlur" confirm-type="done" />
+        </view>
+        <view class="account-status" bindtap="onAccountTap" hover-class="g-pressed">
+          <image wx:if="{{account.loggedIn && !account.syncing}}" src="{{icons.check.green}}" class="ico-13" />
+          {{account.syncedText || (account.loggedIn?'云端已连接':'点击登录并同步')}}
+        </view>
+        <view class="account-action g-btn g-btn-sm {{account.syncing?'is-syncing':''}}" bindtap="onAccountTap" hover-class="g-pressed">
+          <image src="{{icons.refresh.green}}" class="ico-16" />
+          <text>{{account.syncing?'同步中':(account.loggedIn?'同步':'登录')}}</text>
+        </view>
+      </view>
+
+      <!-- 收藏 / 下载切换：导航同款玻璃滑块（可点、可拖） -->
+      <view class="g-bar g-bar-2 {{barDragging&&barName==='mine'?'is-dragging':''}}"
+            style="--g-active:{{mineTabIndex}};--g-drag-x:{{barDragX}}px;margin:36rpx 0 32rpx;"
+            data-bar="mine" data-count="2" data-inset="36" data-pad="8"
+            bindtouchstart="onBarPillStart" bindtouchmove="onBarPillMove" bindtouchend="onBarPillEnd" bindtouchcancel="onBarPillEnd">
+        <view class="g-bar-pill">
+          <view class="g-bar-pill-inner"></view>
+        </view>
+        <view class="g-cell {{mineTabIndex===0||(barName==='mine'&&barHover===0)?'is-active':''}}"
+              data-bar="mine" data-index="0" bindtap="onBarTap" hover-class="g-cell-pressed">
+          <image src="{{mineTabIndex===0||(barName==='mine'&&barHover===0)?icons.heart.green:icons.heart.muted}}" class="ico-18" />
+          <text>我的收藏</text>
+        </view>
+        <view class="g-cell {{mineTabIndex===1||(barName==='mine'&&barHover===1)?'is-active':''}}"
+              data-bar="mine" data-index="1" bindtap="onBarTap" hover-class="g-cell-pressed">
+          <image src="{{mineTabIndex===1||(barName==='mine'&&barHover===1)?icons.download.green:icons.download.muted}}" class="ico-18" />
+          <text>下载记录</text>
+        </view>
+      </view>
+
+      <view class="wall-grid mine-grid" wx:if="{{mineList.length}}">
+        <view wx:for="{{mineList}}" wx:key="id" class="wall-card" style="animation-delay:{{index*28}}ms"
+              data-id="{{item.id}}" data-scope="mine" bindtap="onCardTap" hover-class="card-hover">
+          <image class="wall-img" src="{{item.thumb}}" mode="aspectFill" lazy-load />
+          <view class="wall-shade"></view>
+          <view class="card-remove g-icon-btn g-icon-dark" data-id="{{item.id}}" catchtap="onRemoveMine" hover-class="g-pressed">
+            <image src="{{icons.close.white}}" class="ico-15" />
+          </view>
+          <view class="wall-label"><text class="wl-title">{{item.title}}</text><text class="wl-sub">{{item._label}}</text></view>
+        </view>
+      </view>
+      <view wx:else class="empty-state mine-empty">
+        <image src="{{icons.heart.faint}}" class="empty-ico" />
+        <view class="et">{{mineTab==='favorites'?'还没有收藏的壁纸':'还没有下载的壁纸'}}</view>
+        <view class="ep">{{mineTab==='favorites'?'看到喜欢的，点一下爱心就存下来了':'下载过的壁纸会自动记录在这里'}}</view>
+        <view class="primary-btn g-btn g-btn-primary" bindtap="onGoExplore" hover-class="g-pressed">去逛逛</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- ============ 底部悬浮液态玻璃导航 ============ -->
+  <view class="tabbar {{dragging?'is-dragging':''}} {{tabHover>=0?'is-moving':''}}"
+        bindtouchstart="onTabTouchStart" bindtouchmove="onTabTouchMove"
+        bindtouchend="onTabTouchEnd" bindtouchcancel="onTabTouchEnd">
+    <view class="glass-specular"></view>
+    <view class="glass-refraction"></view>
+    <view class="tab-indicator">
+      <view class="tab-pill"></view>
+    </view>
+    <view class="tab {{activeIndex===0?'is-active':''}} {{tabHover===0?'is-drag-hover':''}}" data-index="0" bindtap="onTabTap">
+      <view class="tab-icon"><image src="{{activeIndex===0||tabHover===0?icons.compass.green:icons.compass.dark}}" class="ico-22" /></view>
+      <text class="tab-label">推荐</text>
+    </view>
+    <view class="tab {{activeIndex===1?'is-active':''}} {{tabHover===1?'is-drag-hover':''}}" data-index="1" bindtap="onTabTap">
+      <view class="tab-icon"><image src="{{activeIndex===1||tabHover===1?icons.grid.green:icons.grid.dark}}" class="ico-22" /></view>
+      <text class="tab-label">分类</text>
+    </view>
+    <view class="tab {{activeIndex===2?'is-active':''}} {{tabHover===2?'is-drag-hover':''}}" data-index="2" bindtap="onTabTap">
+      <view class="tab-icon"><image src="{{activeIndex===2||tabHover===2?icons.user.green:icons.user.dark}}" class="ico-22" /></view>
+      <text class="tab-label">我的</text>
+    </view>
+  </view>
+
+  <!-- ============ 右上角胶囊左侧固定入口（设置仅「我的」页 / 刷新仅「推荐」页） ============ -->
+  <view wx:if="{{page==='mine' && capsuleBtn && !viewerOpen && !settingsOpen}}"
+        class="capsule-setting g-icon-btn"
+        style="top:{{capsuleBtn.top}}px;right:{{capsuleBtn.right}}px;width:{{capsuleBtn.size}}px;height:{{capsuleBtn.size}}px"
+        bindtap="onOpenSettings" hover-class="g-pressed">
+    <image src="{{icons.gear.muted}}" class="capsule-setting-ico" />
+  </view>
+  <view wx:if="{{page==='recommend' && capsuleBtn && !viewerOpen && !settingsOpen}}"
+        class="capsule-setting g-icon-btn"
+        style="top:{{capsuleBtn.top}}px;right:{{capsuleBtn.right}}px;width:{{capsuleBtn.size}}px;height:{{capsuleBtn.size}}px"
+        bindtap="onCapsuleAction" hover-class="g-pressed">
+    <image src="{{recommendScrolled?icons.top.muted:icons.refresh.muted}}" class="capsule-setting-ico" />
+  </view>
+
+  <!-- 假页容器（不可见，1px）：只用来接管系统返回手势 / 安卓返回键。
+       有它在时，右滑或按返回键只会关闭预览层，不会直接退出小程序。 -->
+  <page-container show="{{viewerOpen}}" duration="0" z-index="70" overlay="{{false}}" position="bottom"
+                  round="{{false}}" close-on-slide-down="{{false}}"
+                  custom-style="width:1px;height:1px;background:transparent;border-radius:0;opacity:0;"
+                  bind:beforeleave="onViewerBackLeave"></page-container>
+
+  <!-- ============ 全屏预览 ============ -->
+  <view class="viewer {{chromeHidden?'is-chrome-hidden':''}}" wx:if="{{viewerOpen}}"
+        style="--status-top:{{sys.statusBarHeight}}px;--safe-bottom:{{sys.safeBottom}}px;">
+    <view class="viewer-stage"
+          bindtouchstart="onViewerTouchStart" bindtouchmove="onViewerTouchMove" bindtouchend="onViewerTouchEnd" bindtouchcancel="onViewerTouchEnd">
+      <view class="viewer-backdrop" wx:if="{{viewerItem}}" style="background-image:url({{viewerItem._display}})"></view>
+      <image wx:if="{{viewerItem}}" class="viewer-image {{viewerAnim?'is-anim':''}}" src="{{viewerItem._display}}" mode="aspectFit"
+             show-menu-by-longpress="{{true}}"
+             style="transform:translate({{viewerDragX}}px,{{viewerDragY}}px) {{viewerTransform}}"
+             bindload="onViewerLoaded" binderror="onViewerError" />
+      <view class="viewer-loading" wx:if="{{viewerLoading}}"><view class="vspin"></view><text>高清图加载中</text></view>
+    </view>
+
+    <view class="viewer-top">
+      <view class="viewer-icon g-icon-btn g-icon-dark" bindtap="closeViewer" hover-class="g-pressed"><image src="{{icons.close.white}}" class="ico-18" /></view>
+      <view class="viewer-heading"><text class="vh-title">{{viewerItem.title}}</text><text class="vh-counter">{{viewerCounter}}</text></view>
+      <view class="viewer-icon-space"></view>
+    </view>
+
+    <view class="viewer-bottom">
+      <view class="viewer-info-panel" wx:if="{{infoPanel}}">
+        <!-- 与底部导航逐层同款：高光折射层 + 玻璃底 + 内折边 -->
+        <view class="glass-specular"></view>
+        <view class="glass-refraction"></view>
+        <text class="vip-text">{{infoText}}</text>
+      </view>
+      <view class="viewer-caption"><text class="vc-title">{{viewerCaption}}</text><text class="vc-sub">{{viewerSub}}</text></view>
+      <!-- 预览操作：导航同款玻璃滑块（可点、可拖） -->
+      <view class="g-bar g-bar-3 g-bar-dark {{barDragging&&barName==='viewer'?'is-dragging':''}}"
+            style="--g-active:{{viewerActIndex}};--g-drag-x:{{barDragX}}px;"
+            data-bar="viewer" data-count="3" data-inset="32" data-pad="8"
+            bindtouchstart="onBarPillStart" bindtouchmove="onBarPillMove" bindtouchend="onBarPillEnd" bindtouchcancel="onBarPillEnd">
+        <view class="g-bar-pill">
+          <view class="g-bar-pill-inner"></view>
+        </view>
+        <view class="g-cell {{viewerActIndex===0||(barName==='viewer'&&barHover===0)?'is-active':''}}"
+              data-bar="viewer" data-index="0" bindtap="onBarTap" hover-class="g-cell-pressed">
+          <image src="{{icons.info.white}}" class="ico-18" /><text>详情</text>
+        </view>
+        <view class="g-cell {{viewerActIndex===1||(barName==='viewer'&&barHover===1)?'is-active':''}}"
+              data-bar="viewer" data-index="1" bindtap="onBarTap" hover-class="g-cell-pressed">
+          <image src="{{icons.download.white}}" class="ico-18" /><text>下载壁纸</text>
+        </view>
+        <view class="g-cell {{viewerActIndex===2||(barName==='viewer'&&barHover===2)?'is-active':''}}"
+              data-bar="viewer" data-index="2" bindtap="onBarTap" hover-class="g-cell-pressed">
+          <image src="{{viewerFav?icons.heart.solidWhite:icons.heart.white}}" class="ico-18" /><text>{{viewerFav?'已收藏':'收藏'}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- ============ 设置抽屉 ============ -->
+  <view class="settings-sheet {{settingsOpen?'is-open':''}}" wx:if="{{settingsOpen}}">
+    <view class="sheet-mask" bindtap="onCloseSettings"></view>
+    <view class="sheet-panel">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head"><text class="sh-title">设置</text><view class="sheet-close g-icon-btn" bindtap="onCloseSettings" hover-class="g-pressed"><image src="{{icons.close.ink}}" class="ico-18" /></view></view>
+      <scroll-view class="sheet-body" scroll-y>
+        <view class="settings-group">
+          <view class="sg-head">偏好设置</view>
+          <view class="setting-row tapable" bindtap="onClearDownloads" hover-class="g-row-pressed">
+            <view class="setting-icon danger"><image src="{{icons.trash.danger}}" class="ico-17" /></view>
+            <view class="setting-label"><text class="sl-title">清空下载记录</text><text class="sl-sub">不会删除已保存到相册的图片</text></view>
+            <image src="{{icons.chevron.faint}}" class="ico-16" />
+          </view>
+          <view class="setting-row tapable" bindtap="onAbout" hover-class="g-row-pressed">
+            <view class="setting-icon"><image src="{{icons.info.green}}" class="ico-17" /></view>
+            <view class="setting-label"><text class="sl-title">关于拾光壁纸</text><text class="sl-sub">数据来源与版权说明</text></view>
+            <image src="{{icons.chevron.faint}}" class="ico-16" />
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- ============ Toast ============ -->
+  <view class="toast {{toastVisible?'is-visible':''}}" wx:if="{{toastVisible}}">{{toastText}}</view>
+
+  <!-- ============ 确认提示（与底部导航同款：玻璃条 + 可点可拖滑块 + 绿色激活） ============ -->
+  <view class="confirm-mask {{confirmDark?'is-dark':''}}" wx:if="{{confirmOpen}}">
+    <view class="confirm-box {{confirmDark?'is-dark':''}}">
+      <!-- 与底部导航逐层同款：高光折射层 + blur 玻璃 + 内折边 -->
+      <view class="glass-specular"></view>
+      <view class="glass-refraction"></view>
+      <view class="cb-title">{{confirmTitle}}</view>
+      <view class="cb-desc">{{confirmDesc}}</view>
+      <view class="g-bar {{confirmSingle ? 'g-bar-1' : 'g-bar-2'}} cb-bar {{barDragging&&barName==='confirm'?'is-dragging':''}}"
+            style="--g-active:{{confirmSingle ? 0 : confirmIndex}};--g-drag-x:{{barDragX}}px;"
+            data-bar="confirm" data-count="{{confirmSingle ? 1 : 2}}" data-inset="92" data-pad="8"
+            bindtouchstart="onBarPillStart" bindtouchmove="onBarPillMove" bindtouchend="onBarPillEnd" bindtouchcancel="onBarPillEnd">
+        <view class="g-bar-pill">
+          <view class="g-bar-pill-inner"></view>
+        </view>
+        <view class="g-cell {{confirmIndex===0?'is-active':''}}" wx:if="{{!confirmSingle}}"
+              data-bar="confirm" data-index="0" bindtap="onBarTap" hover-class="g-cell-pressed">取消</view>
+        <view class="g-cell is-active" data-bar="confirm" data-index="1" bindtap="onBarTap" hover-class="g-cell-pressed">{{confirmOkText}}</view>
+      </view>
+    </view>
+  </view>
+
+</view>
