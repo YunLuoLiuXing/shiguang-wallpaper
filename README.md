@@ -46,7 +46,8 @@ tools/                           数据生成与维护脚本（不参与打包�
    - `https://www.bing.com`
    - `https://cn.bing.com`
    - `https://api.xygeng.cn`
-4. 编译预览即可。
+4. 首次打开若提示找不到云 SDK，在开发者工具里点「工具 → 构建 npm」生成 `miniprogram_npm/`（该目录为构建产物，未随仓库分发）。
+5. 编译预览即可。
 
 > 说明：配置合法域名后会优先走实时数据源。内嵌图片数据 `utils/local-images.js`
 > 出于版权原因不随仓库分发（见「图片版权」）；缺失时数据层自动降级为纯实时拉取，
