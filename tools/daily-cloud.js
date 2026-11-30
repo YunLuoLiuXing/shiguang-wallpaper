@@ -28,8 +28,17 @@ function chinaDateText(raw) {
 function thumbFromUrlbase(urlbase) {
   let u = urlbase;
   if (u.indexOf('http') === 0) u = u.replace(/^https?:\/\/(cn|www)?\.?bing\.com/, '');
+  u = u.replace(/^\/th\?id=/, '');
   if (!/\/\d+x\d+\.jpg$/i.test(u) && !/_UHD\.jpg$/i.test(u)) u += '_1920x1080.jpg';
-  return 'https://cn.bing.com' + u;
+  return 'https://cn.bing.com/th?id=' + u;
+}
+/* 下载原图专用：UHD 4K（实测 3840x2160 / 约 3.67MB）。
+   注意不能复用 thumb_url 的 1920x1080（仅 335KB），否则详情页标 3.5MB 却只存下 327KB。 */
+function rawFromUrlbase(urlbase) {
+  let u = urlbase;
+  if (u.indexOf('http') === 0) u = u.replace(/^https?:\/\/(cn|www)?\.?bing\.com/, '');
+  u = u.replace(/^\/th\?id=/, '').replace(/_?\d+x\d+\.jpg$/i, '').replace(/_UHD\.jpg$/i, '').replace(/\.jpg$/i, '');
+  return 'https://cn.bing.com/th?id=' + u + '_UHD.jpg';
 }
 function cleanCopyright(c) {
   return String(c || '').split('©')[0].replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -56,6 +65,7 @@ async function loadImages() {
             subtitle: cleanCopyright(im.copyright),
             dateText: chinaDateText(im.startdate),
             thumbUrl: thumbFromUrlbase(im.urlbase),
+            rawUrl: rawFromUrlbase(im.urlbase),
             startdate: im.startdate
           };
         }).slice(0, 8);
@@ -68,6 +78,7 @@ async function loadImages() {
           subtitle: cleanCopyright(d.copyright),
           dateText: chinaDateText(d.time),
           thumbUrl: thumbFromUrlbase(d.urlbase),
+          rawUrl: rawFromUrlbase(d.urlbase),
           startdate: d.time
         }];
       }
@@ -84,7 +95,7 @@ async function writeRow(item, slot) {
     p_date_text: item.dateText,
     p_thumb_url: item.thumbUrl,
     p_full_url: item.thumbUrl,
-    p_raw_url: item.thumbUrl
+    p_raw_url: item.rawUrl || item.thumbUrl
   };
   const res = await fetch(RPC_URL, {
     method: 'POST',
