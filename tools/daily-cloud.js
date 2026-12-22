@@ -43,13 +43,31 @@ function rawFromUrlbase(urlbase) {
 function cleanCopyright(c) {
   return String(c || '').split('©')[0].replace(/\s+/g, ' ').trim().slice(0, 300);
 }
-async function fetchJson(url) {
+/* GitHub Actions runner 偶发 DNS/TLS 抖动：单次失败重试 3 次（递增退避），避免整轮任务失败 */
+async function withRetry(fn, times, label) {
+  let last;
+  for (let i = 0; i < times; i++) {
+    try { return await fn(); }
+    catch (e) {
+      last = e;
+      if (i < times - 1) {
+        console.warn(label + '失败，' + (i + 1) + '/' + times + ' 重试：' + e.message);
+        await new Promise(r => setTimeout(r, 3000 * (i + 1)));
+      }
+    }
+  }
+  throw last;
+}
+async function fetchJsonOnce(url) {
   const res = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ShiGuangWallpaper/1.0)' },
     signal: AbortSignal.timeout(20000)
   });
   if (!res.ok) throw new Error('HTTP ' + res.status + ' @ ' + url);
   return await res.json();
+}
+async function fetchJson(url) {
+  return withRetry(() => fetchJsonOnce(url), 3, '数据源 ' + url);
 }
 async function loadImages() {
   let lastErr;
@@ -86,7 +104,7 @@ async function loadImages() {
   }
   throw lastErr || new Error('所有数据源均不可用');
 }
-async function writeRow(item, slot) {
+async function writeRowOnce(item, slot) {
   const body = {
     p_slot: slot,
     p_wall_id: item.wallId,
@@ -110,6 +128,9 @@ async function writeRow(item, slot) {
     const text = await res.text().catch(function () { return ''; });
     throw new Error('写入失败 HTTP ' + res.status + ' ' + text.slice(0, 200));
   }
+}
+async function writeRow(item, slot) {
+  return withRetry(() => writeRowOnce(item, slot), 3, '写入第 ' + slot + ' 张');
 }
 (async function main() {
   try {
