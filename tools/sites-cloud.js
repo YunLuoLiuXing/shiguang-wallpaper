@@ -57,13 +57,31 @@ function shuffle(list, seed) {
   }
   return arr;
 }
-async function getText(url) {
+/* GitHub Actions runner 偶发 DNS/TLS 抖动：单次失败重试 3 次（递增退避），避免整轮任务失败 */
+async function withRetry(fn, times, label) {
+  let last;
+  for (let i = 0; i < times; i++) {
+    try { return await fn(); }
+    catch (e) {
+      last = e;
+      if (i < times - 1) {
+        console.warn(label + '失败，' + (i + 1) + '/' + times + ' 重试：' + e.message);
+        await new Promise(r => setTimeout(r, 3000 * (i + 1)));
+      }
+    }
+  }
+  throw last;
+}
+async function getTextOnce(url) {
   const res = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ShiGuangWallpaper/1.0)' },
     signal: AbortSignal.timeout(25000)
   });
   if (!res.ok) throw new Error('HTTP ' + res.status + ' @ ' + url);
   return await res.text();
+}
+async function getText(url) {
+  return withRetry(() => getTextOnce(url), 3, '抓取 ' + url);
 }
 function parseZhi(html) {
   const re = /data-original=["']([^"']+)["']/gi;
@@ -107,7 +125,7 @@ function toRow(entry, slot, batch) {
     batch: batch
   };
 }
-async function writeBatch(items, batch) {
+async function writeBatchOnce(items, batch) {
   const res = await fetch(RPC_URL, {
     method: 'POST',
     headers: { 'x-wb-webapp-access-key': PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
@@ -119,6 +137,9 @@ async function writeBatch(items, batch) {
     throw new Error('写入失败 HTTP ' + res.status + ' ' + text.slice(0, 200));
   }
   return await res.json().catch(() => null);
+}
+async function writeBatch(items, batch) {
+  return withRetry(() => writeBatchOnce(items, batch), 3, '写入批次 ' + batch);
 }
 /* 批次精确到分钟：同一小时重复运行也会整批替换，避免云表累积旧行 */
 function chinaBatchStamp() {
